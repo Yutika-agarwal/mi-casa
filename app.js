@@ -1,6 +1,6 @@
 // Mi Casa demo: the household hub UI. State lives in this browser only.
 import {
-  addDays, ageText, autoMilestones, byDue, cashFlow, closureDays, dailySeries, dateKey, dueStatus, isEveryDay,
+  addDays, ageText, autoMilestones, byDue, familyTodos, isPersonal, onPlate, cashFlow, closureDays, dailySeries, dateKey, dueStatus, isEveryDay,
   isMonthRoutine, loads, monthStart, nextPriority, parseDay, repeatingSeries, rollingWeek, shares, startOfDay,
   timeMins, upcomingClosures, upcomingMilestones, usd,
 } from "./logic.js";
@@ -10,7 +10,7 @@ import {
 } from "./data.js";
 
 const STORE_KEY = "mi-casa-demo-v1";
-const STATE_VERSION = 2;
+const STATE_VERSION = 3;
 const TODAY = startOfDay(new Date());
 const DAYS = rollingWeek(TODAY);
 const PRI = { P0: "Needs attention now", P1: "Within a week or so", P2: "Long term and planned" };
@@ -32,7 +32,11 @@ let canStore = true;
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const s = JSON.parse(raw); if (s && s.version === STATE_VERSION) return s; }
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && s.version === 2) { s.version = 3; s.notes = demoState(TODAY).notes; } // keep earlier edits
+      if (s && s.version === STATE_VERSION) return s;
+    }
   } catch { canStore = false; }
   return demoState(TODAY);
 }
@@ -77,7 +81,8 @@ const split = () => { const L = loads(S.hours, allCards()); return { L, ...share
 
 // ---------- Rendering ----------
 let tab = "week";
-const TABS = [["week", "This week"], ["month", "This month"], ["todos", "Todos"], ["k1", KIDS.k1], ["k2", KIDS.k2], ["fin", "Finances"], ["fair", "Fairness"]];
+const ME_TABS = { "me-a": "a", "me-b": "b" };
+const TABS = [["week", "This week"], ["month", "This month"], ["todos", "Todos"], ["me-a", PEOPLE.a.name], ["me-b", PEOPLE.b.name], ["k1", KIDS.k1], ["k2", KIDS.k2], ["fin", "Finances"], ["fair", "Fairness"]];
 
 function renderHeader() {
   document.getElementById("range").textContent = `${fmtShort(DAYS[0])} – ${fmtShort(DAYS[6])}`;
@@ -125,7 +130,7 @@ function rtHTML(c) {
 }
 function dayExtras(d) {
   const k = dateKey(d), out = [];
-  S.todos.filter((t) => !t.done && t.due === k).forEach((t) => out.push({ kind: "todo", label: "Due", what: t.title, sub: t.pri, owner: t.owner, tab: "todos" }));
+  familyTodos(S.todos).filter((t) => !t.done && t.due === k).forEach((t) => out.push({ kind: "todo", label: "Due", what: t.title, sub: t.pri, owner: t.owner, tab: "todos" }));
   ["k1", "k2"].forEach((id) => autoMilestones(S.kids[id].born).filter((m) => dateKey(m.date) === k)
     .forEach((m) => out.push({ kind: "kid", label: S.kids[id].name, what: m.what, sub: m.sub, tab: id })));
   HOUSE.filter((h) => h.date === k).forEach((h) => out.push({ kind: "home", label: "Home", what: h.what, sub: h.sub, tab: "month" }));
@@ -140,7 +145,7 @@ function extraHTML(x) {
 }
 
 function renderWeek() {
-  const p0 = S.todos.filter((t) => t.pri === "P0" && !t.done);
+  const p0 = familyTodos(S.todos).filter((t) => t.pri === "P0" && !t.done);
   const cards = allCards();
   const html = [demoBanner()];
   if (p0.length) html.push(`<div class="p0box">
@@ -197,7 +202,7 @@ function monthItems() {
   });
   CLOSURES.forEach((c) => push(parseDay(c.start), "closure", "Closed", `${SCHOOL_NAME}: ${c.what}`,
     { sub: c.end !== c.start ? `through ${fmtShort(parseDay(c.end))}. Plan Kiara's days.` : "Plan Kiara's day." }));
-  S.todos.filter((t) => !t.done && parseDay(t.due)).forEach((t) => push(parseDay(t.due), "todo", "Due", t.title, { sub: t.pri + (t.note ? " · " + t.note : ""), owner: t.owner }));
+  familyTodos(S.todos).filter((t) => !t.done && parseDay(t.due)).forEach((t) => push(parseDay(t.due), "todo", "Due", t.title, { sub: t.pri + (t.note ? " · " + t.note : ""), owner: t.owner }));
   ["k1", "k2"].forEach((id) => autoMilestones(S.kids[id].born).forEach((m) => push(m.date, "kid", S.kids[id].name, m.what, { sub: m.sub })));
   [0, 1].forEach((dy) => Object.entries(DAY_TAGS).forEach(([md, name]) => push(new Date(MONTH0.getFullYear() + dy, +md.slice(0, 2) - 1, +md.slice(3)), "home", "Holiday", name)));
   HOUSE.forEach((h) => push(parseDay(h.date), "home", "Home", h.what, { sub: h.sub }));
@@ -223,7 +228,7 @@ function mdaysHTML(list) {
 function renderMonth() {
   const { items, hidden } = monthItems();
   const inMonth = (d) => d && d >= MONTH0 && d < MONTH1;
-  const open = S.todos.filter((t) => !t.done && (t.pri === "P0" || t.pri === "P1") && !inMonth(parseDay(t.due)))
+  const open = familyTodos(S.todos).filter((t) => !t.done && (t.pri === "P0" || t.pri === "P1") && !inMonth(parseDay(t.due)))
     .sort((x, y) => (x.pri === y.pri ? 0 : x.pri === "P0" ? -1 : 1) || byDue(x, y));
   const past = items.filter((it) => inMonth(it.date) && it.date < TODAY), ahead = items.filter((it) => inMonth(it.date) && it.date >= TODAY);
   const html = [demoBanner()];
@@ -256,12 +261,15 @@ function dueHTML(t) {
 }
 function todoHTML(t) {
   const p = person(t.owner);
+  const mine = ME_TABS[tab] && t.personal === ME_TABS[tab];
+  const from = !isPersonal(t) && t.personal && tab === "todos" ? `<span class="from">from ${esc(person(t.personal).name)}'s list</span>` : "";
   return `<div class="todo ${t.done ? "done" : ""}">
     <input type="checkbox" id="todo-${esc(t.id)}" data-todo-done="${esc(t.id)}" ${t.done ? "checked" : ""} aria-label="Mark done">
     <button class="pri ${t.pri}" data-todo-pri="${esc(t.id)}" title="Tap to change priority">${t.pri}</button>
-    <label class="ttl" for="todo-${esc(t.id)}">${esc(t.title)}${t.note || t.due ? `<small>${dueHTML(t)}${esc(t.note || "")}</small>` : ""}</label>
-    <button class="chip ${p.cls}" data-todo-owner="${esc(t.id)}" title="Tap to change who owns it">${esc(p.name)}</button>
-    ${tab === "todos" ? `<button class="x" data-todo-del="${esc(t.id)}" aria-label="Delete todo">×</button>` : ""}
+    <label class="ttl" for="todo-${esc(t.id)}">${esc(t.title)}${t.note || t.due || from ? `<small>${dueHTML(t)}${esc(t.note || "")}${from}</small>` : ""}</label>
+    ${mine ? `<label class="fam" title="Family to-dos also show in Todos and on This week"><input type="checkbox" data-todo-fam="${esc(t.id)}" ${isPersonal(t) ? "" : "checked"}>Family</label>`
+      : isPersonal(t) ? "" : `<button class="chip ${p.cls}" data-todo-owner="${esc(t.id)}" title="Tap to change who owns it">${esc(p.name)}</button>`}
+    ${tab === "todos" || mine ? `<button class="x" data-todo-del="${esc(t.id)}" aria-label="Delete todo">×</button>` : ""}
   </div>`;
 }
 function renderTodos() {
@@ -275,9 +283,44 @@ function renderTodos() {
         <button type="submit">Add</button>
       </form>
     </div>` + Object.keys(PRI).map((k) => {
-      const list = S.todos.filter((t) => t.pri === k).sort(byDue);
+      const list = familyTodos(S.todos).filter((t) => t.pri === k).sort(byDue);
       return `<div class="panel"><h2>${k} · ${PRI[k]}</h2>${list.length ? list.map(todoHTML).join("") : `<p>Nothing here yet.</p>`}</div>`;
-    }).join("") + `<p class="note">P0 todos also show at the top of This week. Tap the priority or the name to change them.</p>`;
+    }).join("") + `<p class="note">P0 todos also show at the top of This week. Tap the priority or the name to change them. Personal to-dos live on the ${PEOPLE.a.name} and ${PEOPLE.b.name} tabs and only show here when they're ticked as Family.</p>`;
+}
+
+// ---------- Personal tabs ----------
+function renderMe(id) {
+  const who = ME_TABS[id], nm = PEOPLE[who].name;
+  const mine = S.todos.filter((t) => t.personal === who);
+  const open = mine.filter((t) => !t.done), done = mine.filter((t) => t.done).sort(byDue);
+  const plate = onPlate(S.todos, who).sort(byDue);
+  const sec = Object.keys(PRI).map((k) => {
+    const list = open.filter((t) => t.pri === k).sort(byDue);
+    return list.length ? `<h3>${k} · ${PRI[k]}</h3>${list.map(todoHTML).join("")}` : "";
+  }).join("");
+  return demoBanner() + `<div class="panel me ${PEOPLE[who].cls}">
+      <div class="mehead"><h2>${esc(nm)}'s list</h2><span class="fine">${open.length} open</span></div>
+      <form class="addform" id="addMine" data-me="${who}">
+        <input type="text" id="mineTitle" placeholder="Add a to-do for ${esc(nm)}" aria-label="To-do" required>
+        <select id="minePri" aria-label="Priority">${Object.keys(PRI).map((k) => `<option value="${k}" ${k === "P1" ? "selected" : ""}>${k} · ${PRI[k]}</option>`).join("")}</select>
+        <input type="date" id="mineDue" aria-label="Due date (optional)" title="Due date (optional)">
+        <label class="fam big"><input type="checkbox" id="mineFam">Family to-do</label>
+        <button type="submit">Add</button>
+      </form>
+      <p class="fine" style="margin:8px 0 0">Leave Family unticked to keep it on this tab only. Ticked, it also goes to the family Todos list and the main page.</p>
+      ${sec || `<p style="margin-top:12px">Nothing open. Add your first one above.</p>`}
+      ${done.length ? `<details class="earlier"><summary>Done (${done.length})</summary>${done.map(todoHTML).join("")}</details>` : ""}
+    </div>
+    <div class="panel">
+      <h2>Family to-dos on ${esc(nm)}'s plate</h2>
+      ${plate.length ? plate.map(todoHTML).join("") : `<p>Nothing from the family list is assigned to ${esc(nm)} right now.</p>`}
+    </div>
+    <div class="panel dev">
+      <h2>Notes</h2>
+      <textarea id="notes-${id}" data-notes="${id}" rows="6" placeholder="Anything you want to keep track of">${esc(S.notes[id] || "")}</textarea>
+      <p class="fine" style="margin:0">Saves when you click away.</p>
+    </div>
+    <p class="note">This tab is ${esc(nm)}'s own space. Its to-dos and notes stay off This week, This month and Todos unless a to-do is ticked as Family.</p>`;
 }
 
 // ---------- Kids ----------
@@ -286,7 +329,7 @@ function renderKid(id) {
   const tl = upcomingMilestones(k.born, TODAY).slice(0, 10);
   const firstNext = tl.findIndex((m) => m.date >= TODAY);
   const facts = [["School", k.school], ["Classroom", k.classroom], ["Teacher", k.teacher], ["Starts", k.starts]].filter((f) => f[1]);
-  const todos = S.todos.filter((t) => t.kid === id && !t.done).sort(byDue);
+  const todos = familyTodos(S.todos).filter((t) => t.kid === id && !t.done).sort(byDue);
   const re = new RegExp(`\\b${k.name}\\b`, "i");
   const cal = calendarCards().filter((c) => re.test(c.title));
   return demoBanner() + `<div class="panel">
@@ -452,7 +495,7 @@ function render() {
   renderHeader();
   const m = document.getElementById("main");
   m.innerHTML = tab === "week" ? renderWeek() : tab === "month" ? renderMonth() : tab === "todos" ? renderTodos()
-    : tab === "fin" ? renderFinance() : tab === "fair" ? renderFair() : renderKid(tab);
+    : tab === "fin" ? renderFinance() : tab === "fair" ? renderFair() : ME_TABS[tab] ? renderMe(tab) : renderKid(tab);
 }
 
 // ---------- Card sheet ----------
@@ -506,6 +549,7 @@ document.addEventListener("click", (e) => {
   if ((el = q("[data-date]")) && open) { open.date = el.dataset.date; drawSheet(); return; }
   if (q("[data-done]")) { closeSheet(true); return; }
   if (q("[data-close]")) { closeSheet(false); return; }
+  if ((el = q("[data-todo-fam]"))) { const t = todo(el.dataset.todoFam); t.family = el.checked; persist(); render(); toast(t.family ? "Now a family to-do. It shows in Todos too" : "Personal again. Only on this tab"); return; }
   if ((el = q("[data-todo-done]"))) { const t = todo(el.dataset.todoDone); t.done = el.checked; persist(); render(); if (t.done) toast("Done: " + t.title); return; }
   if ((el = q("[data-todo-owner]"))) { const t = todo(el.dataset.todoOwner); const o = ["a", "b", "both", "open"]; t.owner = o[(o.indexOf(t.owner) + 1) % o.length]; persist(); render(); return; }
   if ((el = q("[data-todo-pri]"))) { const t = todo(el.dataset.todoPri); t.pri = nextPriority(t.pri); persist(); render(); toast(t.pri === "P0" ? "Now P0. It shows on This week too" : "Now " + t.pri); return; }
@@ -516,6 +560,16 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id === "addMine") {
+    const who = e.target.dataset.me;
+    const title = document.getElementById("mineTitle").value.trim();
+    if (!title || !PEOPLE[who]) return;
+    const pri = document.getElementById("minePri").value, due = document.getElementById("mineDue").value;
+    const family = document.getElementById("mineFam").checked;
+    S.todos.push({ id: "t" + Date.now(), pri, title, owner: who, personal: who, family, done: false, createdAt: Date.now(), ...(due ? { due } : {}) });
+    persist(); render(); toast(family ? "Added, and to the family list" : `Added to ${PEOPLE[who].name}'s list`);
+    return;
+  }
   if (e.target.id !== "addTodo") return;
   const title = document.getElementById("todoTitle").value.trim();
   if (!title) return;
@@ -524,6 +578,8 @@ document.addEventListener("submit", (e) => {
   persist(); render(); toast(pri === "P0" ? "Added. It also shows on This week" : "Added to " + pri);
 });
 document.addEventListener("change", (e) => {
+  const nt = e.target.closest("[data-notes]");
+  if (nt) { S.notes[nt.dataset.notes] = nt.value; persist(); toast("Notes saved"); return; }
   const meal = e.target.closest("[data-meal]");
   if (meal) { S.menu[+meal.dataset.meal] = meal.value.trim(); persist(); toast("Menu saved"); return; }
   const goal = e.target.closest("[data-goal]");

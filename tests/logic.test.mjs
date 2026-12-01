@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  addDays, ageText, autoMilestones, byDue, cashFlow, closureDays, dailySeries, dateKey, dueStatus, isEveryDay,
+  addDays, ageText, autoMilestones, byDue, familyTodos, isPersonal, onPlate, cashFlow, closureDays, dailySeries, dateKey, dueStatus, isEveryDay,
   isMonthRoutine, loads, monthStart, monthsOld, nextPriority, parseDay, repeatingSeries, rollingWeek, shares,
   timeMins, tkStartYear, upcomingClosures, upcomingMilestones, usd,
 } from "../logic.js";
@@ -236,6 +236,33 @@ test("dollar formatting", () => {
 });
 test("sample finances leave a surplus", () => {
   assert.ok(cashFlow(FINANCE.snapshot).left > 0);
+});
+
+// ---- Personal lists ----
+test("personal to-dos stay off family views until ticked as Family", () => {
+  const list = [
+    { id: 1, owner: "a" },
+    { id: 2, owner: "a", personal: "a", family: false },
+    { id: 3, owner: "a", personal: "a", family: true },
+    { id: 4, owner: "b", personal: "b" },
+  ];
+  assert.deepEqual(familyTodos(list).map((t) => t.id), [1, 3]);
+  assert.equal(isPersonal(list[1]), true);
+  assert.equal(isPersonal(list[2]), false);
+  assert.equal(isPersonal(list[3]), true, "no family flag means personal");
+});
+test("on someone's plate: open family todos they or both own, not their own list", () => {
+  const list = [
+    { id: 1, owner: "a" }, { id: 2, owner: "both" }, { id: 3, owner: "b" }, { id: 4, owner: "a", done: true },
+    { id: 5, owner: "a", personal: "a", family: true }, { id: 6, owner: "a", personal: "b", family: true },
+  ];
+  assert.deepEqual(onPlate(list, "a").map((t) => t.id), [1, 2, 6]);
+});
+test("demo personal lists never leak onto family views", () => {
+  const s = demoState(new Date(2026, 11, 1));
+  const fam = familyTodos(s.todos);
+  assert.ok(s.todos.some(isPersonal));
+  assert.ok(fam.every((t) => !t.personal || t.family === true));
 });
 
 // ---- Demo data and privacy ----

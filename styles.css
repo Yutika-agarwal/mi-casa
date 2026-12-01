@@ -250,3 +250,14 @@ h2.sect{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(-
 .fin .stack span:last-child{border-radius:0 4px 4px 0}
 .fin .split{display:grid;grid-template-columns:1fr;gap:16px}
 @media (min-width:700px){.fin .split{grid-template-columns:1fr 1.6fr}}
+
+/* Personal tabs */
+.todo .fam{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.todo .fam input{width:15px;height:15px;accent-color:var(--family)}
+.addform .fam.big{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;padding:0 4px;cursor:pointer}
+.addform .fam.big input{width:17px;height:17px;accent-color:var(--family)}
+.todo small .from{color:var(--muted)}
+.todo small .from::before{content:" · "}
+.panel.me{border-top:4px solid var(--c)}
+.mehead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.mehead h2{color:var(--c)}
