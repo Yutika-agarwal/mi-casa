@@ -249,3 +249,19 @@ export function usd(n, short = false) {
   if (short && a >= 1e3) return sign + "$" + (a / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
   return sign + "$" + Math.round(a).toLocaleString("en-US");
 }
+
+// ---------- Personal lists ----------
+
+/**
+ * A todo added on a parent's own tab carries personal: "a" | "b". It stays on that tab only,
+ * unless family: true, when it also shows in Todos, This week and This month like any family todo.
+ * Todos with no personal field are family todos.
+ */
+export const isPersonal = (t) => !!(t && t.personal) && t.family !== true;
+
+/** Todos that belong on the shared family views. */
+export const familyTodos = (list) => list.filter((t) => !isPersonal(t));
+
+/** Open family todos someone else added that are theirs to do (owned by them or by both). */
+export const onPlate = (list, who) =>
+  familyTodos(list).filter((t) => !t.done && t.personal !== who && (t.owner === who || t.owner === "both"));

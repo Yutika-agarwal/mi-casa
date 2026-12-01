@@ -199,7 +199,11 @@ export function demoState(today) {
   let n = 0;
   const todo = (pri, title, owner, extra = {}) => ({ id: `t${++n}`, pri, title, owner, done: false, createdAt: n, ...extra });
   return {
-    version: 2,
+    version: 3,
+    notes: {
+      "me-a": "Ideas for Meera's birthday: pottery class, the new Thai place.\nAsk the office about a 9/80 schedule.",
+      "me-b": "",
+    },
     hours: DEFAULT_HOURS,
     menu: [...DEFAULT_MENU],
     goals: FINANCE.goals.map((g) => ({ ...g })),
@@ -214,6 +218,12 @@ export function demoState(today) {
       todo("P2", "Book Anaya's 4-month checkup", "b", { kid: "k2", due: iso(addDays(addMonths(k2Born, 4), -14)) }),
       todo("P2", "Plan meals for when Grandma goes home", "b"),
       todo("P2", "Kitchen renovation", "both", { note: "scope, budget, contractors" }),
+      // Personal lists: only on that parent's own tab unless ticked as Family.
+      todo("P1", "Renew my driving licence", "a", { personal: "a", family: false, due: iso(addDays(t, 20)) }),
+      todo("P2", "Sign up for the spring half marathon", "a", { personal: "a", family: false }),
+      todo("P1", "Book a weekend away for the two of us", "a", { personal: "a", family: true, note: "Grandma has offered to watch the girls." }),
+      todo("P1", "Update my resume", "b", { personal: "b", family: false }),
+      todo("P2", "Restart Sunday yoga", "b", { personal: "b", family: false }),
     ],
     kids: {
       k1: {

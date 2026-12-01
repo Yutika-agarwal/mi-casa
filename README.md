@@ -16,6 +16,7 @@ Two working parents with a preschooler and a newborn open Mi Casa in the morning
 - **This month.** Only the big things for this month and the next six: closures, one-off events and birthdays, todos with a due date, milestones, holidays and household changes. Anything that repeats more than once a month counts as routine and stays off this view, so yearly and monthly events still show.
 - **Fair-share badge.** Each parent's share of the combined weekly load, in hours. Green between 45% and 55%. Tap it for the full breakdown.
 - **Todos with three priorities.** P0 needs attention now and also shows at the top of the week. P1 is for the next week or so. P2 is long term and planned, such as a renovation or choosing a school.
+- **A tab per parent.** Each parent gets a personal to-do list, a free-text notes box, and a panel of the family todos on their plate. Personal to-dos stay on that tab only. Tick "Family" on one and it joins the shared Todos list, This week and This month.
 - **A tab per kid.** Age, school, and a dated timeline generated from the birth date: well-child checkups, birthdays, and transitional kindergarten and kindergarten years under California's Sept 1 cutoff. Milestones that need action become P2 todos linked to that kid. The older child's tab also has the school's closed days, this week's school meals, and an editable home breakfast menu whose meals appear on each day's breakfast card.
 - **Development notes.** At the bottom of each kid's tab: physical, emotional and mental/educational, each with where she is and what would help.
 - **Finances.** One or two editable goals, a monthly cash-flow snapshot (income, recurring and one-time spending by category, savings rate) and a rough asset split. Every figure in the demo is invented.
@@ -40,11 +41,11 @@ The score is each parent's share of the total. Every number is editable in the F
 
 ## What I tested and what failed
 
-`npm test` runs 42 checks on the logic that must never be wrong: date handling across daylight-saving changes, the load math (including cards that are hidden but still count), the transitional kindergarten cutoff, milestone dates, due-date status and sorting, which column a card belongs in, what This month treats as routine, closure date ranges, the cash-flow math, and a privacy check that no real family names, schools or financial figures ship in the public code.
+`npm test` runs 45 checks on the logic that must never be wrong: date handling across daylight-saving changes, the load math (including cards that are hidden but still count), the transitional kindergarten cutoff, milestone dates, due-date status and sorting, which column a card belongs in, keeping personal to-dos off the family views, what This month treats as routine, closure date ranges, the cash-flow math, and a privacy check that no real family names, schools or financial figures ship in the public code.
 
 ```
-# tests 42
-# pass 42
+# tests 45
+# pass 45
 # fail 0
 ```
 
@@ -91,7 +92,7 @@ No build step. Any static file server works, because the app uses ES modules.
 git clone https://github.com/Yutika-agarwal/mi-casa.git
 cd mi-casa
 npm start        # serves the folder at http://localhost:3000
-npm test         # runs the 42 checks (Node 20+)
+npm test         # runs the 45 checks (Node 20+)
 ```
 
 More detail: [docs/PRD.md](docs/PRD.md) and [docs/metrics.md](docs/metrics.md).
